@@ -1,0 +1,44 @@
+[package]
+name = "peer-engine"
+version = "0.1.0"
+edition = "2021"
+description = "P2P canli yayin peer motoru cekirdegi (MVP-0): chunk/FEC/kripto + cut-through mesh"
+
+[lib]
+name = "peer_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "demo"
+path = "src/main.rs"
+
+[[bin]]
+name = "repair_demo"
+path = "src/bin/repair_demo.rs"
+
+[dependencies]
+reed-solomon-erasure = "6"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+blake3 = "1"
+rand = "0.8"
+webrtc = { version = "0.17.1", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"], optional = true }
+bytes = { version = "1", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+
+[features]
+webrtc-transport = ["dep:webrtc", "dep:tokio", "dep:bytes", "dep:serde", "dep:serde_json"]
+
+[[bin]]
+name = "peer_node"
+path = "src/bin/peer_node.rs"
+required-features = ["webrtc-transport"]
+
+[[example]]
+name = "webrtc_loopback"
+required-features = ["webrtc-transport"]
+
+[[example]]
+name = "webrtc_mesh"
+required-features = ["webrtc-transport"]
