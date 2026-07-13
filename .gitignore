@@ -49,9 +49,9 @@ package-lock.json
 target/
 **/*.rs.bk
 
-# Go
-bin/
-pkg/
+# Go (kok seviyesine sabitlendi; aksi halde Rust src/bin/ de yok sayiliyordu)
+/bin/
+/pkg/
 *.exe
 *.test
 *.prof

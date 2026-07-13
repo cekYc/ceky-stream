@@ -16,6 +16,14 @@ path = "src/main.rs"
 name = "repair_demo"
 path = "src/bin/repair_demo.rs"
 
+[[bin]]
+name = "ingest_demo"
+path = "src/bin/ingest_demo.rs"
+
+[[bin]]
+name = "capture_ingest"
+path = "src/bin/capture_ingest.rs"
+
 [dependencies]
 reed-solomon-erasure = "6"
 ed25519-dalek = { version = "2", features = ["rand_core"] }
@@ -33,6 +41,11 @@ webrtc-transport = ["dep:webrtc", "dep:tokio", "dep:bytes", "dep:serde", "dep:se
 [[bin]]
 name = "peer_node"
 path = "src/bin/peer_node.rs"
+required-features = ["webrtc-transport"]
+
+[[bin]]
+name = "mesh_node"
+path = "src/bin/mesh_node.rs"
 required-features = ["webrtc-transport"]
 
 [[example]]

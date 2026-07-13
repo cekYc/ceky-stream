@@ -31,14 +31,19 @@ mvp0/
 | Dağıtık signaling (ayrı process'ler, tracker `signal` relay) | ✅ `peer_node` + `run_distributed.sh`: yayıncı↔izleyici tracker üzerinden bağlandı, 60/60 blok bayt-doğru |
 | Mesh repair politikası (yedek terfi) | ✅ `MeshManager` + `repair_demo`: 3 kümülatif kayıpta repair-kapalı %75, repair-açık %100 |
 | Canlı repair (gerçek WebRTC + tracker) | ✅ `peer_node` + `run_repair_live.sh`: parent process öldür → izleyici `Disconnected` algıla → tracker'dan yedek → terfi → yayın sürer |
-| NVENC H.264 ingest, ABR, edge/TURN | ⏳ MVP-1 |
+| **Çok-parent FEC + canlı repair (birleşik, dağıtık)** | ✅ `mesh_node` + `run_mesh_repair_live.sh`: 4 parent'tan FEC, 2 parent öldür → **süreklilik %100 (0 donma) + 2 repair**, 0 doğrulama hatası |
+| **NVENC H.264 ingest (gerçek video → FEC)** | ✅ `ingest` + `ingest_demo` + `run_ingest.sh`: RTX 3060 NVENC → FEC(6,4), 1 shard düşür → bayt-tam + ffmpeg ile çözülebilir |
+| **Gerçek video → dağıtık mesh + repair (UÇTAN UCA)** | ✅ `mesh_node --source` + `run_video_mesh.sh`: NVENC video → 4 parent FEC, 2 öldür → izleyici **bayt-tam + çözülebilir** video kurdu |
+| **Gerçek zamanlı ekran yakalama → NVENC → canlı FEC** | ✅ `capture_ingest` + `run_capture.sh`: gdigrab ekran → NVENC → canlı pipe → 741 blok bayt-tam + çözülebilir |
+| **Canlı ekran → dağıtık source→relay→izleyici mesh** | ✅ `mesh_node` source/relay + `run_capture_mesh.sh`: gerçek ekran → NVENC → tek source → 4 relay FEC → izleyici **bayt-tam + çözülebilir** video |
+| Canlı repair (sürekli akış), ABR, pion/turn edge, WS adaptörü | ⏳ sırada |
 
 ## Çalıştır
 
 ```bash
 # Rust motoru — testler + demo
 cd peer-engine
-cargo test          # 21 test: kripto, FEC, zero-trust, manifest-forge, slug→pubkey, mesh repair
+cargo test          # 24 test: kripto, FEC, zero-trust, manifest-forge, slug→pubkey, mesh repair, ingest
 cargo run --bin demo
 cargo run --bin repair_demo         # mesh repair: repair-kapali %75 vs repair-acik %100
 cargo run --example webrtc_loopback --features webrtc-transport   # tek-hop: gercek DataChannel + FEC
@@ -55,6 +60,21 @@ bash mvp0/run_distributed.sh   # -> izleyici: 60/60 blok, SONUC: PASS
 
 # Canli mesh repair: parent1 oldur -> izleyici tracker'dan yedege (parent2) terfi eder
 bash mvp0/run_repair_live.sh   # -> izleyici: repair sonrasi yeni blok, SONUC: PASS
+
+# Birlesik: cok-parent FEC + canli repair (6 parent + izleyici, 2 parent oldur)
+bash mvp0/run_mesh_repair_live.sh   # -> sureklilik %100, 2 repair, SONUC: PASS
+
+# NVENC H.264 ingest: gercek video -> FEC boru hatti -> bayt-tam + cozulebilir
+bash mvp0/run_ingest.sh   # -> ffmpeg h264_nvenc encode -> FEC -> cmp + decode, SONUC: PASS
+
+# UCTAN UCA: gercek NVENC video -> dagitik FEC mesh + 2 repair -> gecerli video
+bash mvp0/run_video_mesh.sh   # -> 6 parent + izleyici, 2 oldur -> bayt-tam + cozulebilir, PASS
+
+# GERCEK ZAMANLI ekran yakalama -> NVENC -> canli FEC boru hatti (ffmpeg gerekir)
+bash mvp0/run_capture.sh   # -> gdigrab ekran -> NVENC -> canli pipe -> bayt-tam + decode, PASS
+
+# CANLI ekran -> dagitik source->relay->izleyici mesh (tek source, 4 relay forward)
+bash mvp0/run_capture_mesh.sh   # -> gercek ekran mesh'ten bayt-tam + cozulebilir, PASS
 ```
 
 ## Kabul testi (durum)
@@ -70,7 +90,7 @@ Spike ile aynı sonuç, ama bu kez **üretim motoru**: gerçek RS + imzalı mani
 
 ## Sıradaki (MVP-0 → MVP-1)
 
-1. ✅ Canlı mesh repair çalışıyor (`peer_node` + `run_repair_live.sh`: `RTCPeerConnectionState::Disconnected` → tracker'dan yedek iste → terfi → yayın sürer, gerçek WebRTC + tracker, ayrı process'ler). Sırada: çok-parent FEC mesh'i dağıtık signaling + repair ile birleştir (tüm churn hikâyesi tek dağıtık kurulumda, 0 donma).
+1. ✅ Canlı ekran dağıtık source→relay→izleyici mesh'ten geçiyor (`mesh_node` source/relay rolleri + `run_capture_mesh.sh`: gerçek ekran → NVENC → tek source imzalar → 4 relay slot forward → izleyici FEC → bayt-tam + çözülebilir). Tek gerçek `block_seq` senkron sorununu çözdü. Sırada: **canlı repair** (düşen relay + yedek; sürekli/pace'li akış gerektirir — repair penceresinden uzun); veya **tracker WebSocket adaptörü** (tarayıcı); veya **pion/turn edge** (NAT/hibrit); veya **ABR** kalite katmanları.
 2. Tracker'a **WebSocket** adaptörü (tarayıcı peer'ları).
 3. **NVENC H.264** ingest (LL config: B-frame yok, CBR, intra-refresh) → gerçek video.
 4. **Mesh repair**: düşen parent yerine yedek aday terfi (parent çeşitliliği).

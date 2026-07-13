@@ -14,5 +14,6 @@ pub mod buffer;
 pub mod chunk;
 pub mod crypto;
 pub mod fec;
+pub mod ingest;
 pub mod mesh;
 pub mod transport;

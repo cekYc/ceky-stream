@@ -23,11 +23,36 @@ pub struct ViewerAssembler {
     blocks: HashMap<u64, BlockState>,
     pub recovered: u64,
     pub verify_fail: u64,
+    pub min_seq: u64, // kurtarilan en kucuk block_seq (sureklilik olcumu icin)
+    pub max_seq: u64, // kurtarilan en buyuk block_seq
+    store_output: bool, // opt-in: kurtarilan blok baytlarini sakla (ingest/dosya kurma)
+    output: HashMap<u64, Vec<u8>>,
 }
 
 impl ViewerAssembler {
     pub fn new(fec: Fec, pubkey: VerifyingKey) -> Self {
-        ViewerAssembler { fec, pubkey, blocks: HashMap::new(), recovered: 0, verify_fail: 0 }
+        ViewerAssembler {
+            fec,
+            pubkey,
+            blocks: HashMap::new(),
+            recovered: 0,
+            verify_fail: 0,
+            min_seq: u64::MAX,
+            max_seq: 0,
+            store_output: false,
+            output: HashMap::new(),
+        }
+    }
+
+    /// Kurtarilan blok baytlarini saklamayi ac (ingest: dosyayi yeniden kurmak icin).
+    /// Canli yayinda kapali kalmali (bellek); sadece dosya/ingest senaryosunda.
+    pub fn keep_output(&mut self) {
+        self.store_output = true;
+    }
+
+    /// Kurtarilan bloklari (block_seq -> bayt) al ve icerideki tamponu bosalt.
+    pub fn take_output(&mut self) -> HashMap<u64, Vec<u8>> {
+        std::mem::take(&mut self.output)
     }
 
     fn slot(&mut self, seq: u64, k: usize) -> &mut BlockState {
@@ -106,6 +131,11 @@ impl ViewerAssembler {
             st.done = true;
             if good {
                 self.recovered += 1;
+                self.min_seq = self.min_seq.min(seq);
+                self.max_seq = self.max_seq.max(seq);
+                if self.store_output {
+                    self.output.insert(seq, block);
+                }
             } else {
                 self.verify_fail += 1;
             }
